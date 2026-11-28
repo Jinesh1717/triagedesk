@@ -9,11 +9,14 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  LineChart,
+  Line,
+  CartesianGrid,
   XAxis,
   YAxis,
   Tooltip,
 } from 'recharts';
-import { ShieldAlert, AlertTriangle, Clock, Layers, ArrowRight } from 'lucide-react';
+import { ShieldAlert, AlertTriangle, Clock, Layers, ArrowRight, Server } from 'lucide-react';
 
 interface Props {
   stats: DashboardStats | null;
@@ -291,6 +294,101 @@ export const DashboardPage: React.FC<Props> = ({
                   <Bar dataKey="count" fill="var(--accent-steel)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Second Visual Row: Alerts Over Time + Top Affected Assets */}
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '16px' }}>
+        <div
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '8px',
+            padding: '18px',
+          }}
+        >
+          <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--primary-navy)', marginBottom: '12px' }}>
+            Alerts Ingested Over Time (UTC)
+          </h2>
+          {(stats?.alerts_over_time || []).length === 0 ? (
+            <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+              No alert time-series data yet.
+            </div>
+          ) : (
+            <div style={{ height: '190px' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={stats?.alerts_over_time || []} margin={{ top: 10, right: 16, left: -20, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                  <XAxis dataKey="time" tick={{ fontSize: 11, fill: '#64748B' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--bg-surface)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Line type="monotone" dataKey="alerts" stroke="#1F3A5F" strokeWidth={2} dot={{ r: 3, fill: '#3B6EA5' }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '8px',
+            padding: '18px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
+            <Server size={15} color="var(--primary-navy)" />
+            <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--primary-navy)' }}>
+              Top Affected Assets
+            </h2>
+          </div>
+          {(stats?.top_affected_assets || []).length === 0 ? (
+            <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+              No affected assets recorded yet.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {(stats?.top_affected_assets || []).map((item) => (
+                <div
+                  key={item.asset}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '8px 10px',
+                    backgroundColor: 'var(--bg-app)',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                  }}
+                >
+                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-main)' }}>
+                    {item.asset}
+                  </span>
+                  <span
+                    className="tabular-nums"
+                    style={{
+                      fontWeight: 700,
+                      color: 'var(--primary-navy)',
+                      backgroundColor: 'var(--bg-surface)',
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--border-color)',
+                    }}
+                  >
+                    {item.incidents} {item.incidents === 1 ? 'incident' : 'incidents'}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
         </div>

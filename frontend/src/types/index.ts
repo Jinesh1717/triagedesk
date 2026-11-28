@@ -118,6 +118,7 @@ export interface Incident {
   score_breakdown?: ScoreBreakdown;
   mitre_techniques?: MitreTechnique[];
   analyst_review?: AnalystReview;
+  run?: WorkflowRun;
 }
 
 export interface ToolLog {
@@ -162,5 +163,7 @@ export interface DashboardStats {
   avg_tool_duration_ms: number;
   severity_distribution: Record<string, number>;
   category_distribution: Record<string, number>;
+  alerts_over_time?: { time: string; alerts: number }[];
+  top_affected_assets?: { asset: string; incidents: number }[];
   simulation_mode: boolean;
 }

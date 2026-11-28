@@ -1,8 +1,9 @@
+import asyncio
 import json
 import uuid
 import csv
 import io
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, HTTPException, Query, UploadFile, File, Response, Body
 from fastapi.responses import HTMLResponse, PlainTextResponse
@@ -25,20 +26,65 @@ async def ingest_alert(alert: Dict[str, Any]):
         raise HTTPException(status_code=400, detail="Alert payload cannot be empty.")
     
     alert_id = str(alert.get("id") or f"alt-{uuid.uuid4().hex[:8]}")
-    ts = str(alert.get("timestamp") or datetime.utcnow().isoformat() + "Z")
+    ts = str(alert.get("timestamp") or datetime.now(timezone.utc).isoformat())
     source = str(alert.get("source") or alert.get("source_type") or "generic")
     payload = json.dumps(alert)
 
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO alerts (id, timestamp, source, raw_payload, format)
+        INSERT OR REPLACE INTO alerts (id, timestamp, source, raw_payload, format)
         VALUES (?, ?, ?, ?, ?)
     """, (alert_id, ts, source, payload, "json"))
     conn.commit()
     conn.close()
 
     return {"status": "ingested", "alert_id": alert_id, "timestamp": ts}
+
+@router.get("/alerts")
+async def list_alerts(
+    source: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 100
+):
+    """Lists ingested raw security alerts with optional source and search filters."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    query = "SELECT * FROM alerts WHERE 1=1"
+    params: List[Any] = []
+    if source and source.lower() != "all":
+        query += " AND LOWER(source) = ?"
+        params.append(source.lower())
+    if search:
+        query += " AND (LOWER(raw_payload) LIKE ? OR LOWER(id) LIKE ?)"
+        like_term = f"%{search.lower()}%"
+        params.extend([like_term, like_term])
+    query += " ORDER BY timestamp DESC LIMIT ?"
+    params.append(limit)
+
+    cursor.execute(query, tuple(params))
+    rows = cursor.fetchall()
+    conn.close()
+
+    alerts = []
+    for r in rows:
+        try:
+            parsed = json.loads(r["raw_payload"])
+        except Exception:
+            parsed = {"message": r["raw_payload"]}
+        alerts.append({
+            "id": r["id"],
+            "timestamp": r["timestamp"],
+            "source": r["source"],
+            "format": r["format"],
+            "event_type": parsed.get("event_type", "unknown"),
+            "host": parsed.get("host", "-"),
+            "source_ip": parsed.get("source_ip", "-"),
+            "user": parsed.get("user", "-"),
+            "message": parsed.get("message", ""),
+            "raw_payload": parsed
+        })
+    return alerts
 
 @router.post("/runs")
 async def start_triage_run(payload: Dict[str, Any] = Body(default={})):
@@ -68,8 +114,23 @@ async def start_triage_run(payload: Dict[str, Any] = Body(default={})):
 
     run_id = f"run-{uuid.uuid4().hex[:8]}"
     incident_id = f"inc-{uuid.uuid4().hex[:8]}"
+    async_run = bool(payload.get("async_run", False))
 
-    # Execute orchestrator run
+    if async_run:
+        asyncio.create_task(
+            orchestrator.execute_triage_run(
+                raw_events=events,
+                incident_id=incident_id,
+                run_id=run_id
+            )
+        )
+        return {
+            "status": "started",
+            "run": {"run_id": run_id, "incident_id": incident_id, "current_state": "RECEIVED"},
+            "incident": {"id": incident_id}
+        }
+
+    # Execute orchestrator run synchronously
     result = await orchestrator.execute_triage_run(
         raw_events=events,
         incident_id=incident_id,
@@ -154,9 +215,24 @@ async def get_incident_detail(incident_id: str):
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM incidents WHERE id = ?", (incident_id,))
     row = cursor.fetchone()
-    conn.close()
     if not row:
+        conn.close()
         raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found.")
+
+    cursor.execute("SELECT * FROM runs WHERE incident_id = ? ORDER BY created_at DESC LIMIT 1", (incident_id,))
+    run_row = cursor.fetchone()
+    conn.close()
+
+    run_info = None
+    if run_row:
+        run_info = {
+            "run_id": run_row["run_id"],
+            "current_state": run_row["current_state"],
+            "steps": json.loads(run_row["steps_json"]) if run_row["steps_json"] else [],
+            "logs_count": run_row["logs_count"],
+            "is_degraded": bool(run_row["is_degraded"]),
+            "error_message": run_row["error_message"]
+        }
 
     return {
         "id": row["id"],
@@ -174,7 +250,8 @@ async def get_incident_detail(incident_id: str):
         "report": json.loads(row["report_json"]) if row["report_json"] else None,
         "score_breakdown": json.loads(row["score_breakdown_json"]) if row["score_breakdown_json"] else None,
         "mitre_techniques": json.loads(row["mitre_techniques_json"]) if row["mitre_techniques_json"] else [],
-        "analyst_review": json.loads(row["analyst_review_json"]) if row["analyst_review_json"] else None
+        "analyst_review": json.loads(row["analyst_review_json"]) if row["analyst_review_json"] else None,
+        "run": run_info
     }
 
 @router.post("/incidents/{incident_id}/review")
@@ -214,7 +291,7 @@ async def review_incident(incident_id: str, review_data: Dict[str, Any]):
     return {"status": "success", "incident_id": incident_id, "review": review_obj.model_dump()}
 
 @router.get("/incidents/{incident_id}/report")
-async def get_incident_report(incident_id: str, format: str = Query("md", regex="^(md|html)$")):
+async def get_incident_report(incident_id: str, format: str = Query("md", pattern="^(md|html)$")):
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT report_json, title FROM incidents WHERE id = ?", (incident_id,))
@@ -445,6 +522,29 @@ async def get_dashboard_stats():
     avg_duration_row = cursor.fetchone()
     avg_tool_ms = round(avg_duration_row["avg_d"] or 0.0, 1)
 
+    # Alerts over time (grouped by HH:00 UTC)
+    cursor.execute("SELECT timestamp FROM alerts ORDER BY timestamp ASC")
+    alert_ts_rows = cursor.fetchall()
+    time_buckets: Dict[str, int] = {}
+    for r in alert_ts_rows:
+        ts = str(r["timestamp"] or "")
+        bucket = ts[11:13] + ":00" if len(ts) >= 13 and "T" in ts else "00:00"
+        time_buckets[bucket] = time_buckets.get(bucket, 0) + 1
+    alerts_over_time = [{"time": k, "alerts": v} for k, v in sorted(time_buckets.items())]
+
+    # Top affected assets
+    cursor.execute("SELECT affected_assets_json FROM incidents")
+    asset_counts: Dict[str, int] = {}
+    for r in cursor.fetchall():
+        if r["affected_assets_json"]:
+            for asset in json.loads(r["affected_assets_json"]):
+                if asset:
+                    asset_counts[asset] = asset_counts.get(asset, 0) + 1
+    top_affected_assets = [
+        {"asset": k, "incidents": v}
+        for k, v in sorted(asset_counts.items(), key=lambda x: x[1], reverse=True)[:5]
+    ]
+
     conn.close()
 
     return {
@@ -454,5 +554,7 @@ async def get_dashboard_stats():
         "avg_tool_duration_ms": avg_tool_ms,
         "severity_distribution": severity_breakdown,
         "category_distribution": category_breakdown,
+        "alerts_over_time": alerts_over_time,
+        "top_affected_assets": top_affected_assets,
         "simulation_mode": True
     }

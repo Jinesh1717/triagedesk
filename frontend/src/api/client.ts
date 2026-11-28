@@ -26,6 +26,18 @@ export async function fetchApi<T>(endpoint: string, options?: RequestInit): Prom
 export const api = {
   getHealth: () => fetchApi<{ status: string; simulation_mode: boolean; badge: string; gemini_active: boolean; fault_injection_active: boolean }>('/health'),
   getDashboardStats: () => fetchApi<any>('/stats/dashboard'),
+  getAlerts: (filters?: { source?: string; search?: string; limit?: number }) => {
+    const params = new URLSearchParams();
+    if (filters?.source && filters.source !== 'all') params.append('source', filters.source);
+    if (filters?.search) params.append('search', filters.search);
+    if (filters?.limit) params.append('limit', String(filters.limit));
+    return fetchApi<any[]>(`/alerts?${params.toString()}`);
+  },
+  ingestAlert: (alert: Record<string, any>) =>
+    fetchApi<any>('/alerts/ingest', {
+      method: 'POST',
+      body: JSON.stringify(alert),
+    }),
   getIncidents: (severity?: string, status?: string) => {
     const params = new URLSearchParams();
     if (severity) params.append('severity', severity);
@@ -42,10 +54,10 @@ export const api = {
     if (filters?.limit) params.append('limit', String(filters.limit));
     return fetchApi<any[]>(`/logs/tools?${params.toString()}`);
   },
-  startRun: (scenarioId?: string, events?: any[]) =>
+  startRun: (scenarioId?: string, events?: any[], asyncRun = false) =>
     fetchApi<any>('/runs', {
       method: 'POST',
-      body: JSON.stringify({ scenario_id: scenarioId, events }),
+      body: JSON.stringify({ scenario_id: scenarioId, events, async_run: asyncRun }),
     }),
   loadScenario: (scenarioId: string, autoRun = true) =>
     fetchApi<any>('/demo/load-scenario', {

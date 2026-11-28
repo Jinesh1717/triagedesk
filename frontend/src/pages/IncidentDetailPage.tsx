@@ -478,16 +478,42 @@ export const IncidentDetailPage: React.FC<Props> = ({ incidentId, onBack }) => {
         {/* Tab 5: Agent Trace */}
         {activeTab === 'trace' && (
           <div>
-            <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--primary-navy)', marginBottom: '12px' }}>
-              Multi-Agent Orchestration Trace
-            </h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--primary-navy)' }}>
+                Multi-Agent Orchestration Trace
+              </h3>
+              {incident.run && (
+                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+                  Run ID: {incident.run.run_id} &nbsp;|&nbsp; Tool Calls: {incident.run.logs_count}
+                </span>
+              )}
+            </div>
+            {incident.run?.is_degraded && (
+              <div
+                style={{
+                  padding: '10px 14px',
+                  marginBottom: '12px',
+                  borderRadius: '6px',
+                  backgroundColor: 'var(--sev-high-bg)',
+                  border: '1px solid var(--sev-high-border)',
+                  color: 'var(--sev-high)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                ⚠️ Degraded Execution: {incident.run.error_message}
+              </div>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {[
-                { name: 'Log Analysis Agent', role: 'Telemetry normalisation, IOC extraction, pattern detection' },
-                { name: 'Threat Classification Agent', role: 'Threat taxonomy mapping & MITRE technique correlation' },
-                { name: 'Prioritisation Agent', role: 'Asset weighting, mathematical risk calculation' },
-                { name: 'Report Generation Agent', role: 'Triage synthesis, recommended actions drafting' },
-              ].map((ag, i) => (
+              {(incident.run?.steps && incident.run.steps.length > 0
+                ? incident.run.steps
+                : [
+                    { step_name: 'Log Ingestion & Normalisation', agent_name: 'LogAnalysisAgent', state: 'completed', retry_count: 0 },
+                    { step_name: 'Threat Classification & MITRE Mapping', agent_name: 'ThreatClassificationAgent', state: 'completed', retry_count: 0 },
+                    { step_name: 'Asset Risk Scoring & Severity Prioritisation', agent_name: 'PrioritisationAgent', state: 'completed', retry_count: 0 },
+                    { step_name: 'Triage Report Synthesis & Action Drafting', agent_name: 'ReportGenerationAgent', state: 'completed', retry_count: 0 },
+                  ]
+              ).map((step: any, i: number) => (
                 <div
                   key={i}
                   style={{
@@ -501,14 +527,30 @@ export const IncidentDetailPage: React.FC<Props> = ({ incidentId, onBack }) => {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <CheckCircle size={16} color="var(--sev-low)" />
+                    <CheckCircle size={16} color={step.state === 'degraded' || step.state === 'failed' ? 'var(--sev-high)' : 'var(--sev-low)'} />
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{ag.name}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{ag.role}</div>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {step.step_name} <span style={{ fontWeight: 400, color: 'var(--text-secondary)' }}>({step.agent_name})</span>
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                        {step.started_at ? `Started: ${new Date(step.started_at).toLocaleTimeString()}` : 'Executed via Orchestrator'}
+                        {step.retry_count > 0 && ` • Retries used: ${step.retry_count}`}
+                        {step.error && ` • Error: ${step.error}`}
+                      </div>
                     </div>
                   </div>
-                  <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--sev-low)', backgroundColor: 'var(--sev-low-bg)', padding: '2px 8px', borderRadius: '4px' }}>
-                    COMPLETED
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      color: step.state === 'degraded' || step.state === 'failed' ? 'var(--sev-high)' : 'var(--sev-low)',
+                      backgroundColor: step.state === 'degraded' || step.state === 'failed' ? 'var(--sev-high-bg)' : 'var(--sev-low-bg)',
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {step.state}
                   </span>
                 </div>
               ))}
@@ -575,6 +617,54 @@ export const IncidentDetailPage: React.FC<Props> = ({ incidentId, onBack }) => {
                 backgroundColor: 'var(--bg-app)',
               }}
             />
+
+            {/* Analyst Review Comment Box */}
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', backgroundColor: 'var(--bg-app)', padding: '12px', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
+              <input
+                type="text"
+                placeholder="Add analyst review notes before approving or rejecting..."
+                value={analystComment}
+                onChange={(e) => setAnalystComment(e.target.value)}
+                style={{
+                  flex: 1,
+                  padding: '6px 10px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--border-color)',
+                  fontSize: '12px',
+                  backgroundColor: 'var(--bg-surface)',
+                }}
+              />
+              <button
+                onClick={() => handleReview('approved')}
+                disabled={reviewing || incident.status === 'APPROVED'}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--sev-low-border)',
+                  backgroundColor: 'var(--sev-low-bg)',
+                  color: 'var(--sev-low)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                Approve Report
+              </button>
+              <button
+                onClick={() => handleReview('rejected')}
+                disabled={reviewing || incident.status === 'REJECTED'}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--sev-critical-border)',
+                  backgroundColor: 'var(--sev-critical-bg)',
+                  color: 'var(--sev-critical)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                Reject Report
+              </button>
+            </div>
 
             {/* Recommended Non-Executable Actions Table */}
             <div>

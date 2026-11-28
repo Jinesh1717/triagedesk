@@ -56,7 +56,7 @@ export const App: React.FC = () => {
     });
 
     try {
-      const result = await api.startRun();
+      const result = await api.startRun(undefined, undefined, true);
       const runId = result.run?.run_id;
 
       // Stream live events via SSE
@@ -65,17 +65,25 @@ export const App: React.FC = () => {
         es.onmessage = (event) => {
           try {
             const parsed = JSON.parse(event.data);
+            if (parsed.event === 'state_changed') {
+              setActiveToast({
+                title: 'Triage Pipeline Running',
+                message: `Current stage: ${parsed.state}`,
+                type: 'warning',
+              });
+            }
             if (parsed.event === 'triage_complete') {
               es.close();
               setIsRunning(false);
               loadData();
+              const inc = parsed.incident || result.incident;
               setActiveToast({
                 title: 'Triage Completed',
-                message: `Incident ${result.incident?.id} classified as ${result.incident?.threat_category} (${result.incident?.severity}).`,
+                message: `Incident ${inc?.id} classified as ${inc?.threat_category} (${inc?.severity}).`,
                 type: 'success',
               });
-              if (result.incident?.id) {
-                handleSelectIncident(result.incident.id);
+              if (inc?.id) {
+                handleSelectIncident(inc.id);
               }
             }
           } catch {
@@ -170,7 +178,14 @@ export const App: React.FC = () => {
           {currentTab === 'settings' && (
             <SettingsPage
               faultInjectionActive={faultInjectionActive}
-              onToggleFaultInjection={(active) => setFaultInjectionActive(active)}
+              onToggleFaultInjection={async (active) => {
+                try {
+                  await api.injectFault(active, 'threat_intel_lookup', 1);
+                  setFaultInjectionActive(active);
+                } catch (err: any) {
+                  alert(`Error toggling fault injection: ${err.message}`);
+                }
+              }}
             />
           )}
         </main>
