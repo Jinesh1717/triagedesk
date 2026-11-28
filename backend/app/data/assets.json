@@ -1,0 +1,92 @@
+{
+  "assets": {
+    "srv-prod-db01": {
+      "id": "srv-prod-db01",
+      "hostname": "srv-prod-db01.corp.internal",
+      "ip": "10.0.1.10",
+      "type": "database_server",
+      "criticality": "Critical",
+      "criticality_weight": 1.0,
+      "environment": "production",
+      "owner": "Data Platform Team",
+      "description": "Primary PostgreSQL cluster hosting customer PII and financial records"
+    },
+    "srv-prod-auth01": {
+      "id": "srv-prod-auth01",
+      "hostname": "srv-prod-auth01.corp.internal",
+      "ip": "10.0.1.15",
+      "type": "identity_provider",
+      "criticality": "Critical",
+      "criticality_weight": 1.0,
+      "environment": "production",
+      "owner": "IAM Operations",
+      "description": "Active Directory / Kerberos Domain Controller and SSO IdP"
+    },
+    "srv-prod-app01": {
+      "id": "srv-prod-app01",
+      "hostname": "srv-prod-app01.corp.internal",
+      "ip": "10.0.1.20",
+      "type": "web_application",
+      "criticality": "High",
+      "criticality_weight": 0.8,
+      "environment": "production",
+      "owner": "Core Web Services",
+      "description": "Public-facing API and customer checkout service"
+    },
+    "srv-file-share01": {
+      "id": "srv-file-share01",
+      "hostname": "srv-file-share01.corp.internal",
+      "ip": "10.0.2.5",
+      "type": "file_server",
+      "criticality": "High",
+      "criticality_weight": 0.8,
+      "environment": "production",
+      "owner": "Enterprise Infrastructure",
+      "description": "Corporate SMB file share and document repository"
+    },
+    "ws-finance-042": {
+      "id": "ws-finance-042",
+      "hostname": "ws-fin-42.corp.internal",
+      "ip": "10.0.3.42",
+      "type": "workstation",
+      "criticality": "Medium",
+      "criticality_weight": 0.6,
+      "environment": "corporate_lan",
+      "owner": "Jane Doe (Accounts Payable)",
+      "description": "Finance analyst Windows 11 workstation"
+    },
+    "ws-eng-109": {
+      "id": "ws-eng-109",
+      "hostname": "ws-eng-109.corp.internal",
+      "ip": "10.0.3.109",
+      "type": "workstation",
+      "criticality": "Medium",
+      "criticality_weight": 0.6,
+      "environment": "corporate_lan",
+      "owner": "Bob Builder (DevOps Engineer)",
+      "description": "Engineering Linux workstation"
+    },
+    "srv-dev-test01": {
+      "id": "srv-dev-test01",
+      "hostname": "srv-dev-test01.corp.internal",
+      "ip": "10.0.99.12",
+      "type": "test_server",
+      "criticality": "Low",
+      "criticality_weight": 0.3,
+      "environment": "development",
+      "owner": "QA Automation",
+      "description": "Staging sandbox server"
+    },
+    "scanner-it-sec01": {
+      "id": "scanner-it-sec01",
+      "hostname": "scanner-sec01.corp.internal",
+      "ip": "10.0.100.50",
+      "type": "security_scanner",
+      "criticality": "Low",
+      "criticality_weight": 0.2,
+      "environment": "management_vlan",
+      "owner": "Security Operations",
+      "description": "Authorized internal vulnerability scanner appliance"
+    }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "iocs": {
+    "198.51.100.23": {
+      "type": "ipv4",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-APT29-Like",
+      "malware_family": "CobaltStrike_Beacon_Sim",
+      "confidence": 95,
+      "tags": ["c2", "beaconing", "tor_exit_node_sim"],
+      "first_seen": "2026-10-15T08:00:00Z",
+      "last_seen": "2026-11-28T10:00:00Z",
+      "notes": "Simulated adversary C2 IP used in simulated beaconing"
+    },
+    "198.51.100.72": {
+      "type": "ipv4",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-FinPhish",
+      "malware_family": "EvilProxy_Sim",
+      "confidence": 98,
+      "tags": ["phishing", "credential_harvesting"],
+      "first_seen": "2026-11-25T10:00:00Z",
+      "last_seen": "2026-11-28T10:30:00Z",
+      "notes": "Simulated spoofed SSO credential harvesting IP"
+    },
+    "198.51.100.89": {
+      "type": "ipv4",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-Brute-Botnet",
+      "malware_family": "Mirai_Variant_Sim",
+      "confidence": 88,
+      "tags": ["brute_force", "ssh_scanner", "rdp_scanner"],
+      "first_seen": "2026-11-01T12:00:00Z",
+      "last_seen": "2026-11-28T09:30:00Z",
+      "notes": "Known simulated SSH brute-force source"
+    },
+    "203.0.113.45": {
+      "type": "ipv4",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-Data-Drop-Host",
+      "malware_family": "MegaDrop_Exfil_Sim",
+      "confidence": 92,
+      "tags": ["exfiltration", "cloud_storage_abuse"],
+      "first_seen": "2026-11-10T14:20:00Z",
+      "last_seen": "2026-11-28T11:00:00Z",
+      "notes": "Simulated unauthorized external cloud storage endpoint"
+    },
+    "192.0.2.77": {
+      "type": "ipv4",
+      "reputation": "suspicious",
+      "threat_actor": "Unknown-Scanner",
+      "malware_family": "None",
+      "confidence": 65,
+      "tags": ["port_scan", "reconnaissance"],
+      "first_seen": "2026-11-20T04:00:00Z",
+      "last_seen": "2026-11-28T07:15:00Z",
+      "notes": "External reconnaissance scanner"
+    },
+    "10.0.100.50": {
+      "type": "ipv4",
+      "reputation": "benign",
+      "threat_actor": "Internal-IT-SecOps",
+      "malware_family": "Tenable_Nessus_Sim",
+      "confidence": 100,
+      "tags": ["internal_scanner", "authorized_audit"],
+      "first_seen": "2026-01-01T00:00:00Z",
+      "last_seen": "2026-11-28T11:00:00Z",
+      "notes": "Internal vulnerability assessment scanner operated by IT Security"
+    },
+    "c2-updater.example.org": {
+      "type": "domain",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-APT29-Like",
+      "malware_family": "CobaltStrike_Beacon_Sim",
+      "confidence": 94,
+      "tags": ["c2", "dns_beacon"],
+      "first_seen": "2026-10-20T00:00:00Z",
+      "last_seen": "2026-11-28T10:00:00Z",
+      "notes": "Simulated command and control domain"
+    },
+    "evil-phish-portal.example.com": {
+      "type": "domain",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-FinPhish",
+      "malware_family": "EvilProxy_Sim",
+      "confidence": 98,
+      "tags": ["phishing", "credential_harvesting"],
+      "first_seen": "2026-11-25T10:00:00Z",
+      "last_seen": "2026-11-28T10:30:00Z",
+      "notes": "Simulated spoofed SSO credential harvesting domain"
+    },
+    "dropzone-exfil.example.net": {
+      "type": "domain",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-Data-Drop-Host",
+      "malware_family": "MegaDrop_Exfil_Sim",
+      "confidence": 90,
+      "tags": ["exfiltration", "data_staging"],
+      "first_seen": "2026-11-12T00:00:00Z",
+      "last_seen": "2026-11-28T09:00:00Z",
+      "notes": "Simulated off-hours exfiltration endpoint"
+    },
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855": {
+      "type": "sha256",
+      "reputation": "benign",
+      "threat_actor": "None",
+      "malware_family": "Empty_File",
+      "confidence": 100,
+      "tags": ["empty_hash"],
+      "notes": "Standard SHA256 of empty file"
+    },
+    "a6c5f7823901bde334f59012cdbf1092a83c7491d9043210abef772390184421": {
+      "type": "sha256",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-RedTeam-Dropper",
+      "malware_family": "Mimikatz_Memory_Extractor_Sim",
+      "confidence": 96,
+      "tags": ["credential_dumping", "lsass_tamper"],
+      "notes": "Simulated credential dumper executable hash"
+    },
+    "d41d8cd98f00b204e9800998ecf8427e0123456789abcdef0123456789abcdef": {
+      "type": "sha256",
+      "reputation": "malicious",
+      "threat_actor": "Simulated-Stealer",
+      "malware_family": "Infostealer_Sim",
+      "confidence": 91,
+      "tags": ["infostealer", "powershell_payload"],
+      "notes": "Simulated malicious PowerShell staged binary"
+    }
+  }
+}

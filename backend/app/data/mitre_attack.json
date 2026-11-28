@@ -1,0 +1,85 @@
+{
+  "techniques": {
+    "T1110": {
+      "id": "T1110",
+      "name": "Brute Force",
+      "tactic": "Credential Access",
+      "category": "Brute Force",
+      "description": "Adversaries may use brute force techniques to attempt access to accounts when passwords are unknown or when password hashes are unavailable.",
+      "sub_techniques": ["T1110.001 (Password Guessing)", "T1110.003 (Password Spraying)"]
+    },
+    "T1566": {
+      "id": "T1566",
+      "name": "Phishing",
+      "tactic": "Initial Access",
+      "category": "Phishing",
+      "description": "Adversaries may send phishing messages to gain access to victim systems. All forms of phishing are electronically delivered social engineering.",
+      "sub_techniques": ["T1566.002 (Spearphishing Link)", "T1566.001 (Spearphishing Attachment)"]
+    },
+    "T1059": {
+      "id": "T1059",
+      "name": "Command and Scripting Interpreter",
+      "tactic": "Execution",
+      "category": "Malware",
+      "description": "Adversaries may abuse command and script interpreters to execute commands, scripts, or binaries.",
+      "sub_techniques": ["T1059.001 (PowerShell)", "T1059.004 (Unix Shell)"]
+    },
+    "T1071": {
+      "id": "T1071",
+      "name": "Application Layer Protocol",
+      "tactic": "Command and Control",
+      "category": "Malware",
+      "description": "Adversaries may communicate using application layer protocols to avoid detection/network filtering by blending in with existing traffic.",
+      "sub_techniques": ["T1071.001 (Web Protocols)", "T1071.004 (DNS)"]
+    },
+    "T1068": {
+      "id": "T1068",
+      "name": "Exploitation for Privilege Escalation",
+      "tactic": "Privilege Escalation",
+      "category": "Privilege Escalation",
+      "description": "Adversaries may exploit software vulnerabilities in an attempt to elevate privileges.",
+      "sub_techniques": ["T1068 (Kernel Exploitation)", "T1548 (Abuse Elevation Control Mechanism)"]
+    },
+    "T1048": {
+      "id": "T1048",
+      "name": "Exfiltration Over Alternative Protocol",
+      "tactic": "Exfiltration",
+      "category": "Data Exfiltration",
+      "description": "Adversaries may steal data by exfiltrating it over an alternative network protocol or unencrypted channel.",
+      "sub_techniques": ["T1048.003 (Exfiltration Over Unencrypted Non-C2 Protocol)"]
+    },
+    "T1046": {
+      "id": "T1046",
+      "name": "Network Service Discovery",
+      "tactic": "Discovery",
+      "category": "Recon/Port Scan",
+      "description": "Adversaries may attempt to get a listing of services running on network hosts, including port scans.",
+      "sub_techniques": ["T1046 (Port Scanning)"]
+    },
+    "T1078": {
+      "id": "T1078",
+      "name": "Valid Accounts",
+      "tactic": "Defense Evasion",
+      "category": "Privilege Escalation",
+      "description": "Adversaries may obtain and abuse credentials of existing accounts as a means of gaining Initial Access, Persistence, Privilege Escalation, or Defense Evasion.",
+      "sub_techniques": ["T1078.002 (Domain Accounts)", "T1078.003 (Local Accounts)"]
+    },
+    "BENIGN_T0000": {
+      "id": "N/A",
+      "name": "Authorized Operational Activity",
+      "tactic": "Legitimate Administration",
+      "category": "Benign/False Positive",
+      "description": "Internal authorized IT or security testing activities with known administrative origin and approval.",
+      "sub_techniques": []
+    }
+  },
+  "category_mappings": {
+    "Brute Force": ["T1110", "T1078"],
+    "Phishing": ["T1566", "T1071"],
+    "Malware": ["T1059", "T1071"],
+    "Privilege Escalation": ["T1068", "T1078"],
+    "Data Exfiltration": ["T1048"],
+    "Recon/Port Scan": ["T1046"],
+    "Benign/False Positive": ["BENIGN_T0000"]
+  }
+}
