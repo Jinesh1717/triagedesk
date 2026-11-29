@@ -1,21 +1,49 @@
 # TriageDesk (AG-08) — Security Incident Triage Assistant
 
 [![Tests](https://img.shields.io/badge/pytest-23%20passed-success)](backend/tests)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://python.org)
 [![React](https://img.shields.io/badge/react-19%20%2B%20vite-61dafb.svg)](https://react.dev)
+[![Mode](https://img.shields.io/badge/mode-Simulation%20Read--Only-slate.svg)](#7-safety-guardrails)
 
 > 🛡️ **Simulation mode – read-only, no actions executed**  
-> TriageDesk is an automated security incident triage console powered by a collaborative multi-agent architecture. It ingests simulated telemetry, normalises events, extracts indicators of compromise, correlates behavioral patterns, computes transparent risk scores, and synthesizes structured incident reports with mandatory human-in-the-loop review.
+> TriageDesk is a multi-agent Security Incident Triage Assistant designed for Tier-1/Tier-2 Security Operations Center (SOC) workflows. It ingests authorised, simulated security logs, normalises events, extracts Indicators of Compromise (IOCs), maps threats to MITRE ATT&CK®, computes transparent 0–100 risk scores, and drafts human-reviewable incident triage reports.
 
 ---
 
-## Architecture Diagram
+## 1. Problem Statement, Objectives & Domain
+
+- **Domain**: Cybersecurity / Security Operations Center (SOC) Automation (AG-08).
+- **Problem Statement**: Modern SOC teams face severe alert fatigue from heterogeneous, noisy telemetry across authentication, firewall, endpoint, web/WAF, and DNS logs. Manual correlation, IOC enrichment, severity scoring, and report drafting delay incident response while fully autonomous remediation systems introduce unacceptable operational risk.
+- **Objectives**:
+  1. Build a deterministic, multi-agent triage pipeline (`LogAnalysisAgent`, `ThreatClassificationAgent`, `PrioritisationAgent`, `ReportGenerationAgent`) coordinated by an explicit workflow state machine.
+  2. Enforce strict **read-only safety guardrails**—no network egress from tools, no shell execution, and no automated containment executor; all recommended next steps require explicit human analyst approval.
+  3. Provide full **observability and auditability** via a `ToolRegistry` that logs every tool invocation to SQLite and `logs/tool_calls.jsonl`, with automated retry and degraded-mode fallback.
+  4. Deliver an enterprise-grade, light-theme SOC console (React + TypeScript + Recharts) with live Server-Sent Events (SSE) progress and Markdown/HTML report export.
+
+---
+
+## 2. Dataset & Knowledge-Base Sources
+
+All datasets and knowledge bases are **100% synthetic** and stored locally for offline execution (see [data/README.md](data/README.md) for full details):
+- **Simulated Telemetry (`backend/app/data/scenarios.py`)**: 244 total events across 6 realistic scenarios with background corporate traffic noise, using IANA RFC 5737 IP blocks (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and RFC 2606 domains (`*.example.com`, `*.example.org`, `*.example.net`).
+- **Local Threat Intelligence (`backend/app/data/threat_intel.json`)**: 12 curated synthetic IOCs (malicious C2 IPs, brute-force botnets, phishing portals, exfiltration dropzones, and an authorised internal scanner).
+- **MITRE ATT&CK® Subset (`backend/app/data/mitre_attack.json`)**: 9 mapped techniques (`T1110`, `T1566`, `T1059`, `T1071`, `T1068`, `T1048`, `T1046`, `T1078`, `BENIGN_T0000`).
+- **Corporate Asset Inventory (`backend/app/data/assets.json`)**: 8 simulated assets across `Critical`, `High`, `Medium`, and `Low` criticality tiers.
+
+---
+
+## 3. Technology Stack & System Architecture
+
+- **Backend**: Python 3.11+, FastAPI, Pydantic v2, SQLite (`sqlite3`), `sse-starlette`, `httpx`, `pytest`.
+- **Frontend**: React, Vite, TypeScript, CSS Variables (calm enterprise SOC palette), Recharts, Lucide React.
+- **LLM Abstraction (`LLMProvider`)**:
+  - `RuleBasedProvider` *(default)*: 100% offline, deterministic pattern matching—no API key required.
+  - `GeminiProvider` *(optional)*: Used only when `GEMINI_API_KEY` is configured in `.env`, with automatic fallback to `RuleBasedProvider` on timeout or error.
 
 ```mermaid
 flowchart TD
     subgraph INGESTION ["1. Ingestion Layer"]
-        A[Raw Alerts: Syslog, JSON, CSV, WAF, DNS] --> B[FastAPI Ingestion Endpoint]
+        A[Raw Alerts: Auth, Firewall, Endpoint, WAF, DNS, CSV/JSON] --> B[FastAPI Ingestion Endpoints]
     end
 
     subgraph ORCHESTRATOR ["2. Multi-Agent Orchestrator Engine"]
@@ -29,41 +57,39 @@ flowchart TD
     subgraph TOOL_REGISTRY ["3. Tool Registry & Guardrails (Offline)"]
         D -.-> T1["parse_log()"]
         D -.-> T2["extract_iocs()"]
-        D -.-> T3["threat_intel_lookup() (Local RFC 5737 JSON)"]
-        E -.-> T4["mitre_map() (Local ATT&CK JSON)"]
-        F -.-> T5["score_risk() (Deterministic Math)"]
-        G -.-> T6["generate_report() (Markdown & HTML)"]
+        D -.-> T3["threat_intel_lookup()"]
+        E -.-> T4["mitre_map()"]
+        F -.-> T5["score_risk()"]
+        G -.-> T6["generate_report()"]
     end
 
     subgraph PERSISTENCE ["4. Persistence & Audit"]
         C --> DB[(SQLite Database)]
-        C --> JL[logs/tool_calls.jsonl]
-        C --> REP[docs/samples/*.md]
+        C --> JL["logs/tool_calls.jsonl"]
+        C --> REP["docs/samples/*.md"]
     end
 
     subgraph FRONTEND ["5. SOC Analyst Console (React + Vite)"]
-        DB --> UI[Dashboard / Queue / Detail / Tool Logs]
+        DB --> UI[Dashboard / Alert Queue / Incident Detail / Tool Logs / Reports]
         C -.-> |Server-Sent Events| UI
         UI --> |Human Analyst Approval| C
     end
 ```
 
----
-
-## Workflow State Machine
+### Main Workflow State Machine
 
 ```mermaid
 stateDiagram-v2
     [*] --> RECEIVED
     RECEIVED --> PARSING
     PARSING --> ANALYSED
-    PARSING --> RETRYING: On Error
+    PARSING --> RETRYING: On Tool Error
     ANALYSED --> CLASSIFIED
-    ANALYSED --> RETRYING: On Error
+    ANALYSED --> RETRYING: On Tool Error
     CLASSIFIED --> PRIORITISED
-    CLASSIFIED --> RETRYING: On Error
+    CLASSIFIED --> RETRYING: On Tool Error
     PRIORITISED --> REPORT_DRAFTED
-    PRIORITISED --> RETRYING: On Error
+    PRIORITISED --> RETRYING: On Tool Error
     REPORT_DRAFTED --> AWAITING_ANALYST_REVIEW
     RETRYING --> PARSING: Retry <= 2
     RETRYING --> FAILED: Retries Exceeded / Degraded Mode
@@ -75,105 +101,106 @@ stateDiagram-v2
 
 ---
 
-## Agent Roles & Tool Registry
+## 4. Repository Structure
 
-| Agent Name | Primary Responsibility | Tools Invoked (via ToolRegistry) | Fallback & Retry Behavior |
-|---|---|---|---|
-| **Log Analysis Agent** | Normalises raw events, extracts IOCs, detects bursts, intervals, and data spikes | `parse_log`, `extract_iocs`, `threat_intel_lookup` | Skips malformed lines with warning, retries IOC lookup up to 2x with exponential backoff |
-| **Threat Classification Agent** | Maps telemetry to 7 threat categories, assigns MITRE ATT&CK techniques, computes confidence | `mitre_map`, LLMProvider interface | Uses `RuleBasedProvider` by default (100% offline); falls back from Gemini on error or timeout |
-| **Prioritisation Agent** | Correlates asset criticality, calculates transparent 0-100 risk score, ranks the triage queue | `score_risk` | Fallback to default Medium criticality if asset is unregistered |
-| **Report Generation Agent** | Synthesizes executive summary, timeline, evidence, and non-executable recommended actions | `generate_report` | Strictly marks all next steps with `requires_human_approval: true` |
-| **Orchestrator** | Owns state machine transitions, error recovery, SSE event broadcast, and SQLite logging | Coordinates agent pipeline | Max 2 retries per step; continues in degraded state if max retries exceeded |
+```text
+Security Incident Triage/
+├── README.md                     # Project overview, architecture, setup & results
+├── requirements.txt              # Root Python dependency reference
+├── .env.example                  # Environment variable template (no secrets committed)
+├── .gitignore                    # Git exclusions (DBs, node_modules, logs, .env)
+├── Makefile                      # Convenience automation targets
+├── start_backend.bat             # One-command backend launcher (Windows)
+├── start_frontend.bat            # One-command frontend launcher (Windows)
+├── data/
+│   └── README.md                 # Synthetic dataset & knowledge-base documentation
+├── backend/
+│   ├── main.py                   # FastAPI application entrypoint
+│   ├── requirements.txt          # Pinned/minimum backend Python dependencies
+│   ├── .env.example              # Backend environment template
+│   ├── app/
+│   │   ├── agents/               # 4 specialised agents + base class
+│   │   ├── api/                  # REST routes & SSE streaming
+│   │   ├── data/                 # Local JSON feeds & 6 scenario generators
+│   │   ├── llm/                  # LLMProvider, RuleBasedProvider, GeminiProvider
+│   │   ├── models/               # Pydantic v2 schemas
+│   │   ├── orchestrator/         # State machine & workflow engine
+│   │   └── tools/                # 6 validated tools + audited ToolRegistry
+│   └── tests/                    # Pytest unit, state-machine, fault & e2e tests
+├── frontend/
+│   ├── package.json              # React + Vite + Recharts dependencies
+│   └── src/
+│       ├── api/                  # Typed REST client
+│       ├── components/           # Sidebar, TopBar, WorkflowStepper, SeverityBadge, RiskScoreGauge
+│       ├── pages/                # Dashboard, AlertQueue, Incidents, IncidentDetail, ToolLogs, Reports, Settings
+│       └── styles/               # Light SOC console CSS variables
+├── docs/
+│   ├── DEMO.md                   # 3–5 minute live demonstration script
+│   ├── samples/                  # Sample generated Markdown triage reports
+│   └── screenshots/              # Verified UI screenshots
+├── logs/                         # Runtime structured JSONL tool call audit logs
+└── reports/
+    └── project_report.pdf        # Full 8–12 page internship project report
+```
 
 ---
 
-## Transparent Risk Scoring Formula
-
-The system computes a deterministic 0-100 risk score with full mathematical transparency:
-
-$$\text{Risk Score} = \min\left(100, \text{round}\left(0.35 \times C + 0.30 \times A + 0.20 \times K + 0.15 \times V\right)\right)$$
-
-Where:
-- **$C$ (Category Weight)**: Data Exfil (95), Malware (90), PrivEsc (85), Phishing (75), Brute Force (70), Recon (40), Benign (5).
-- **$A$ (Asset Criticality)**: Critical Tier-0 (100), High (80), Medium (55), Low (25).
-- **$K$ (Classifier Confidence)**: 0 to 100%.
-- **$V$ (Volume / Context Factor)**: Signal burst velocity and logarithmic volume factor (plus off-hours bonus).
-
-*(Note: If classified as Benign/False Positive, the formula automatically dampens the score below 15, yielding an INFO severity.)*
-
----
-
-## Safety Guardrails
-
-1. **Strictly Read-Only**: No active scanning, port probing, packet generation, process killing, or IP blocking.
-2. **No Action Executor**: The codebase contains **zero** execution components for host or network actions. Recommended actions are advisory text only.
-3. **No External Egress**: Threat intelligence lookups and MITRE mappings query local offline JSON datasets.
-4. **Prompt-Injection & XSS Safety**: All ingested log strings are escaped and treated strictly as untrusted data.
-5. **Audited Tool Invocations**: Every tool call is logged to SQLite and written to `logs/tool_calls.jsonl` with duration, redacted input arguments, and output summaries.
-
----
-
-## Quickstart
+## 5. Installation, Configuration & Execution
 
 ### Prerequisites
 - Python 3.11+
 - Node.js 18+ and npm
 
-### 1. Install Dependencies
+### Installation & Configuration
 ```bash
-# Backend dependencies
-pip install -r backend/requirements.txt
+# 1. Install Python backend dependencies
+pip install -r requirements.txt
 
-# Frontend dependencies
+# 2. Install React frontend dependencies
 cd frontend && npm install && cd ..
+
+# 3. (Optional) Configure environment variables
+cp .env.example .env
+# Leave GEMINI_API_KEY empty to run 100% offline with RuleBasedProvider
 ```
 
-### 2. Run Backend & Frontend
-
-**Option A: Using Convenience Scripts (Windows)**
+### Execution
 ```bash
-# Terminal 1
-start_backend.bat
-
-# Terminal 2
-start_frontend.bat
-```
-
-**Option B: Manual Commands**
-```bash
-# Terminal 1: FastAPI Backend
+# Terminal 1: Start FastAPI Backend (http://127.0.0.1:8000, Swagger at /docs)
 cd backend
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 
-# Terminal 2: Vite React Frontend
+# Terminal 2: Start React Vite Frontend (http://127.0.0.1:5173/)
 cd frontend
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
-
-Navigate to `http://127.0.0.1:5173/` in your browser.
-
----
-
-## Testing & Verification
-
-Run the full pytest test suite (23 tests covering all tools, agents, state machine, fault injection retries, and end-to-end scenario validation):
-
-```bash
-python -m pytest backend/tests -v
-```
-
-### Test Suite Coverage
-- `test_tools.py`: Unit tests for `parse_log`, `extract_iocs`, `threat_intel_lookup`, `mitre_map`, `score_risk`, and `generate_report`.
-- `test_agents.py`: Unit tests for `LogAnalysisAgent`, `ThreatClassificationAgent`, `PrioritisationAgent`, and `ReportGenerationAgent`.
-- `test_state_machine.py`: Legal and illegal transition tests.
-- `test_retry_fallback.py`: Simulated fault injection, retry with backoff, and Gemini-to-RuleBased fallback.
-- `test_scenarios_e2e.py`: End-to-end multi-agent triage verification across all 6 scenarios.
+*(On Windows, you can also run `start_backend.bat` and `start_frontend.bat`.)*
 
 ---
 
-## Screenshots & Visual Inspection
+## 6. Evaluation Methodology & Actual Results
 
-| Dashboard View | Incident Detail & Stepper |
+### Evaluation Methodology
+1. **Unit & Contract Testing**: Validated every tool's input validation (`ToolValidationError`), output schema, state machine legal/illegal transitions, and fault-injection retry/fallback paths via `pytest`.
+2. **End-to-End Scenario Evaluation**: Executed all 6 simulated scenarios (244 total events with background noise) through `OrchestratorEngine` and verified threat classification, MITRE mapping, transparent risk score calculation, and severity assignment.
+3. **Live API & UI Verification**: Verified all FastAPI endpoints (`/health`, `/alerts`, `/runs`, `/incidents`, `/logs/tools`, `/stats/dashboard`, `/demo/inject-fault`, `/incidents/{id}/report`) and rendered UI views via headless Chromium.
+
+### Actual Test & Scenario Results
+- **Automated Test Suite (`python -m pytest backend/tests -v`)**: **23 / 23 tests passed** in `2.99s` (0 failures).
+- **Observed End-to-End Scenario Outcomes**:
+
+| Scenario ID | Events (incl. Noise) | Classified Category | Assessed Severity | Risk Score (0–100) | Mapped MITRE IDs |
+|---|---:|---|---|---:|---|
+| `scenario-1-brute-force` | 56 | Brute Force | Critical | 88 | `T1110`, `T1078` |
+| `scenario-2-phishing` | 22 | Phishing | High | 81 | `T1566`, `T1071` |
+| `scenario-3-malware-c2` | 38 | Malware | Critical | 88 | `T1059`, `T1071` |
+| `scenario-4-priv-esc` | 22 | Privilege Escalation | Critical | 93 | `T1068`, `T1078` |
+| `scenario-5-data-exfiltration` | 42 | Data Exfiltration | Critical | 91 | `T1048` |
+| `scenario-6-benign-scanner` | 64 | Benign/False Positive | Info | 4 | `BENIGN_T0000` |
+
+### UI Screenshots
+
+| Dashboard View | Incident Detail & Workflow Stepper |
 |---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Incident Detail](docs/screenshots/incident_detail.png) |
 
@@ -183,18 +210,24 @@ python -m pytest backend/tests -v
 
 ---
 
-## Demonstration Script
-
-See [docs/DEMO.md](docs/DEMO.md) for a complete 3-5 minute demonstration walkthrough covering:
-1. Scenario loading
-2. Live multi-agent execution
-3. Inspecting mathematical score breakdowns
-4. Fault injection and automated retry demonstration
-5. Human-in-the-loop report review and HTML/Markdown export
+## 7. Safety Guardrails
+- **Read-Only Simulation**: No active port scanning, process killing, or firewall blocking.
+- **No Action Executor**: Recommended actions are advisory text only and carry `requires_human_approval: true`.
+- **Zero External Egress from Tools**: Threat intel and MITRE lookups read local JSON files only.
+- **Input Sanitization**: Raw log messages are HTML-escaped (`html.escape`) to prevent XSS and treated strictly as untrusted data.
 
 ---
 
-## Limitations & Future Work
-- **SOAR Integration**: Future integration with read-only ticketing backends (Jira Service Desk, ServiceNow).
-- **YARA / Sigma Rule Ingestion**: Support for compiling live Sigma rules into local regex scanners.
-- **Distributed Agents**: Expanding orchestrator execution to Celery/Redis for multi-worker parallel triage.
+## 8. Limitations & Future Improvements
+- **Rule-Based Heuristic Scope**: The offline `RuleBasedProvider` relies on deterministic keyword and behavioral pattern thresholds; novel zero-day attack chains without matching signatures require `GeminiProvider` or custom rules.
+- **Single-Node SQLite Persistence**: Suitable for MVP/single-SOC-desk workloads; high-throughput enterprise ingestion would require PostgreSQL and a distributed task queue (e.g., Celery/Redis).
+- **Future Improvements**: Read-only ticketing integration (Jira / ServiceNow), Sigma/YARA rule compilation for `LogAnalysisAgent`, and multi-incident cross-correlation across longer time windows.
+
+---
+
+## 9. References & Acknowledgements
+1. **MITRE ATT&CK® Framework**: [https://attack.mitre.org/](https://attack.mitre.org/) — Adversarial tactics and techniques taxonomy.
+2. **IANA RFC 5737**: *IPv4 Address Blocks Reserved for Documentation* (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`).
+3. **FastAPI & Pydantic v2**: [https://fastapi.tiangolo.com/](https://fastapi.tiangolo.com/) — Typed Python API framework.
+4. **React, Vite & Recharts**: [https://recharts.org/](https://recharts.org/) — Frontend UI and chart visualization libraries.
+5. **Acknowledgements**: Built as an AG-08 Cybersecurity Internship MVP project following human-in-the-loop SOC automation best practices.
